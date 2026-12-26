@@ -43,7 +43,7 @@ async function pollState() {
       el.textContent = s.phase === "downloading" ? "Downloading games\u2026" : `Analysing ${s.done}/${s.total}\u2026`;
     } else {
       btn.disabled = false;
-      el.textContent = s.last_sync ? `Synced ${timeAgo(s.last_sync)}` : `${s.reviewed} games`;
+      el.textContent = s.last_sync ? `${STATIC ? "Updated" : "Synced"} ${timeAgo(s.last_sync)}` : `${s.reviewed} games`;
       if (wasSyncing) {
         toast(s.error ? "Sync failed: " + s.error : s.new_games ? `${s.new_games} new game${s.new_games > 1 ? "s" : ""} analysed. Let's review!` : "You're up to date.");
         if (current === "home" || current === "games") go(current);
@@ -53,9 +53,16 @@ async function pollState() {
     return s;
   } catch { $("#syncStatus").textContent = "Server offline"; }
 }
-async function sync() { await api("/api/sync", {}); wasSyncing = true; pollState(); }
+const STATIC = !!window.STATIC_MODE;
+async function sync() {
+  if (STATIC) return location.reload(); // online: GitHub Actions refreshes the data every 30 min
+  await api("/api/sync", {}); wasSyncing = true; pollState();
+}
 $("#syncBtn").onclick = sync;
-setInterval(pollState, 2000);
+if (STATIC) {
+  $("#syncBtn").textContent = "Refresh";
+  $("#syncBtn").title = "New chess.com games are analysed automatically about every 30 minutes";
+} else setInterval(pollState, 2000);
 
 /* ---------------- home ---------------- */
 async function homeView(root) {
@@ -116,6 +123,7 @@ async function homeView(root) {
   if (v === "review" && arg) go("review", { uuid: arg });
   else go(["games", "puzzles", "play", "lessons", "stats"].includes(v) ? v : "home");
   // auto-sync on open, then every 10 minutes while the app is open
+  if (STATIC) return;
   if (s && !s.syncing) sync();
   setInterval(() => { if (!wasSyncing) sync(); }, 10 * 60 * 1000);
 })();

@@ -1,4 +1,9 @@
+let staticApi = null;
 export async function api(path, body) {
+  if (window.STATIC_MODE) {
+    staticApi ??= (await import("./static.js")).staticApi;
+    return staticApi(path, body);
+  }
   const r = await fetch(path, body === undefined ? {} : {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
   });
@@ -30,8 +35,8 @@ export const CLS_MARK = { best: "\u2605", excellent: "!", good: "", forced: "", 
 export const clsBadge = c => `<span class="cls cls-${c}">${CLS_MARK[c] ? CLS_MARK[c] + " " : ""}${CLS_LABEL[c] || c}</span>`;
 
 export function evalText(cp) {
-  if (cp >= 9800) return "M" + Math.max(1, Math.round((10001 - cp) / 2));
-  if (cp <= -9800) return "-M" + Math.max(1, Math.round((10001 + cp) / 2));
+  if (cp >= 9800) return "M" + Math.max(1, 10000 - cp);
+  if (cp <= -9800) return "-M" + Math.max(1, 10000 + cp);
   return (cp > 0 ? "+" : "") + (cp / 100).toFixed(1);
 }
 

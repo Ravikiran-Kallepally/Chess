@@ -32,6 +32,16 @@ python coach.py                                    # opens http://localhost:8765
 
 Change the username in `config.json`. The app syncs new games automatically while it is open.
 
+## Online version (GitHub Pages)
+
+`.github/workflows/pages.yml` runs every 30 minutes. It downloads new chess.com games, reviews
+them with Stockfish, commits the reviews, builds the static site (`python export_site.py`) and
+deploys it. In the online version the coach, bot and analysis run in your browser
+(Stockfish 19 Lite, WebAssembly), and puzzle progress is saved in the browser.
+
+One-time setup: **Settings → Pages → Build and deployment → Source: GitHub Actions**, then
+**Actions → Sync games & deploy → Run workflow**.
+
 ## Files
 
 - `fetch_games.py`: downloads chess.com monthly archives (cached per month)
@@ -40,4 +50,5 @@ Change the username in `config.json`. The app syncs new games automatically whil
 - `book.py`: Magnus opening book
 - `stats.py`: you vs Magnus statistics and coaching priorities
 - `coach.py`: local server (API + static app)
-- `app/`: the web app (vanilla JS + chess.js)
+- `export_site.py`: static build for GitHub Pages
+- `app/`: the web app (vanilla JS + chess.js); `app/js/static.js` + `coachlogic.js` + `engine.js` replace the server online

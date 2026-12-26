@@ -10,7 +10,19 @@ import chess.engine
 import chess.pgn
 
 ROOT = Path(__file__).parent
-STOCKFISH = str(ROOT / "tools" / "stockfish.exe")
+
+
+def _find_stockfish():
+    import os
+    import shutil
+    for cand in (os.environ.get("STOCKFISH"), ROOT / "tools" / "stockfish.exe", ROOT / "tools" / "stockfish",
+                 shutil.which("stockfish"), "/usr/games/stockfish"):
+        if cand and Path(cand).exists():
+            return str(cand)
+    raise FileNotFoundError("Stockfish not found: put it in tools/ or set STOCKFISH=/path/to/stockfish")
+
+
+STOCKFISH = _find_stockfish()
 MATE = 10000  # centipawn value used for "mate"
 PIECE_VALUE = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9, chess.KING: 0}
 PIECE_NAME = {chess.PAWN: "pawn", chess.KNIGHT: "knight", chess.BISHOP: "bishop",

@@ -89,7 +89,8 @@ def fork_targets(board_after_reply, sq_from):
 
 
 def mate_in(c):
-    return (MATE - abs(c) + 1) // 2 if abs(c) >= MATE - 200 else None
+    # python-chess Mate(n).score(mate_score=MATE) == MATE - n, with n counted in moves
+    return MATE - abs(c) if abs(c) >= MATE - 200 else None
 
 
 def explain(board, move, info_before, info_after, cls):

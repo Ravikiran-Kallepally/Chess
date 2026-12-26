@@ -148,3 +148,4 @@ table.t tr.click { cursor: pointer; } table.t tr.click:hover td { background: va
 .lesson p { line-height: 1.55; }
 .kbd { font-family: ui-monospace, monospace; background: var(--surface-3); padding: 1px 6px; border-radius: 4px; }
 .empty { text-align: center; padding: 40px 20px; color: var(--text-secondary); }
+a.btn { text-decoration: none; display: inline-block; }

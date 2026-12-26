@@ -142,6 +142,29 @@ def advice(me, mg):
     return tips[:4]
 
 
+def games_summary(reviews):
+    """Newest-first list of games without move data (GET /api/games)."""
+    out = []
+    for r in reversed(reviews):
+        s = {k: v for k, v in r.items() if k not in ("moves", "puzzles")}
+        s["n_puzzles"] = len(r["puzzles"])
+        s["my_blunders"] = r["stats"][r["color"]]["counts"]["blunder"]
+        out.append(s)
+    return out
+
+
+def my_puzzles(reviews, progress=None):
+    """All puzzles made from the player's mistakes, newest game first (GET /api/puzzles/mine)."""
+    progress = progress or {}
+    out = []
+    for r in reversed(reviews):
+        for pz in r["puzzles"]:
+            out.append({**pz, "game": {"opp": r["opp"], "result": r["result"], "color": r["color"],
+                                       "uuid": r["uuid"], "end_time": r["end_time"]},
+                        "progress": progress.get(pz["id"])})
+    return out
+
+
 def compute(user):
     me = player_stats(load_reviews(user))
     mg = player_stats(load_reviews("MagnusCarlsen"))

@@ -208,20 +208,21 @@ class H(SimpleHTTPRequestHandler):
     def do_GET(self):
         p = self.path.split("?")[0]
         try:
+            if p == "/static-config.js":  # the Pages build writes STATIC_MODE=true here
+                body = b"window.STATIC_MODE=false;"
+                self.send_response(200)
+                self.send_header("Content-Type", "text/javascript")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
             if p == "/api/state":
                 rv = reviews()
                 return self.send_json({**state, "user": USER, "reviewed": len(rv),
                                        "puzzles": sum(len(r["puzzles"]) for r in rv),
                                        "bot_elo": BOT_ELO})
             if p == "/api/games":
-                out = []
-                for r in reversed(reviews()):
-                    s = {k: v for k, v in r.items() if k not in ("moves", "puzzles")}
-                    me = r["moves"]
-                    s["n_puzzles"] = len(r["puzzles"])
-                    s["my_blunders"] = r["stats"][r["color"]]["counts"]["blunder"]
-                    out.append(s)
-                return self.send_json(out)
+                return self.send_json(stats.games_summary(reviews()))
             if p.startswith("/api/review/"):
                 uid = p.rsplit("/", 1)[-1]
                 f = review.review_dir(USER) / f"{uid}.json"
@@ -229,14 +230,7 @@ class H(SimpleHTTPRequestHandler):
                     return self.send_json({"error": "not found"}, 404)
                 return self.send_json(json.loads(f.read_text(encoding="utf-8")))
             if p == "/api/puzzles/mine":
-                prog = load_progress()
-                out = []
-                for r in reversed(reviews()):
-                    for pz in r["puzzles"]:
-                        out.append({**pz, "game": {"opp": r["opp"], "result": r["result"], "color": r["color"],
-                                                   "uuid": r["uuid"], "end_time": r["end_time"]},
-                                    "progress": prog.get(pz["id"])})
-                return self.send_json(out)
+                return self.send_json(stats.my_puzzles(reviews(), load_progress()))
             if p == "/api/progress":
                 return self.send_json(load_progress())
             if p == "/api/stats":

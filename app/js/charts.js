@@ -48,7 +48,7 @@ export function hbars(el, categories, series, { fmt = v => v, unit = "" } = {}) 
 }
 
 /** Eval graph for a game. evals: white-pov win% per ply (0..100). marks: [{i, color}] */
-export function evalGraph(el, wp, { marks = [], cur = -1, onPick, labels = [] } = {}) {
+export function evalGraph(el, wp, { marks = [], cur = -1, onPick, labels = [], height = 110 } = {}) {
   const W = 600, H = 110, n = Math.max(1, wp.length - 1);
   const x = i => (i / n) * W, y = v => H - (v / 100) * H;
   const pts = wp.map((v, i) => `${x(i)},${y(v)}`).join(" ");
@@ -60,7 +60,7 @@ export function evalGraph(el, wp, { marks = [], cur = -1, onPick, labels = [] } 
   // hit targets per ply
   const bw = W / (n + 1);
   wp.forEach((v, i) => g += `<rect x="${x(i) - bw / 2}" y="0" width="${bw}" height="${H}" fill="transparent" data-i="${i}" data-tip="${esc(labels[i] || "")}"/>`);
-  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" preserveAspectRatio="none" style="border-radius:8px;display:block;cursor:pointer;height:110px">${g}</svg>`;
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" preserveAspectRatio="none" style="border-radius:8px;display:block;cursor:pointer;height:${height}px">${g}</svg>`;
   bindTips(el);
   if (onPick) el.querySelectorAll("rect[data-i]").forEach(r => r.addEventListener("click", () => onPick(+r.dataset.i)));
 }

@@ -45,40 +45,39 @@ export async function reviewView(root, params, go) {
   const oppName = me === "w" ? r.black : r.white;
   const nPz = r.puzzles?.length || 0;
 
+  const K = ["best", "excellent", "good", "inaccuracy", "mistake", "miss", "blunder"];
+  const KC = { best: "var(--c-best)", excellent: "var(--c-excellent)", good: "var(--c-good)", inaccuracy: "var(--c-inaccuracy)", mistake: "var(--c-mistake)", miss: "var(--c-miss)", blunder: "var(--c-blunder)" };
   root.innerHTML = `
-  <div class="row" style="justify-content:space-between;margin-bottom:12px">
-    <h1 style="margin:0">${esc(myName)} vs ${esc(oppName)} ${resultPill(r.result)}</h1>
-    <span class="row">${nPz && !params.data ? `<button class="btn primary" id="retry">\u21BB Retry my ${nPz} mistakes</button>` : ""}
-      ${r.url ? `<a class="btn ghost" href="${r.url}" target="_blank">Open on chess.com</a>` : ""}
-      <button class="btn ghost" id="back">\u2190 Games</button></span>
+  <div class="pagehead">
+    <h1>${esc(myName)} vs ${esc(oppName)} ${resultPill(r.result)}
+      <span class="muted small" style="font-weight:400">&nbsp;${esc(r.opening || "")} · ${r.time_class} · ${r.date}</span></h1>
+    <span class="row">${nPz && !params.data ? `<button class="btn primary sm" id="retry">\u21BB Retry my ${nPz} mistakes</button>` : ""}
+      ${r.url ? `<a class="btn ghost sm" href="${r.url}" target="_blank">chess.com \u2197</a>` : ""}
+      <button class="btn ghost sm" id="back">\u2190 Games</button></span>
   </div>
   <div class="boardpage">
     <div>
       <div class="evalwrap"><div class="evalbar" id="evalbar"><div class="fill"></div><div class="num"></div></div><div id="board"></div></div>
-      <div class="row" style="justify-content:center;margin-top:10px">
-        <button class="btn" id="first">\u23EE</button><button class="btn" id="prev">\u25C0</button>
-        <button class="btn" id="next">\u25B6</button><button class="btn" id="last">\u23ED</button>
-        <button class="btn ghost" id="nextMistake">Next mistake \u2192</button>
+      <div class="row" style="justify-content:center;margin-top:8px">
+        <button class="btn" id="first" title="Start">\u23EE</button><button class="btn" id="prev" title="Previous (\u2190)">\u25C0</button>
+        <button class="btn" id="next" title="Next (\u2192)">\u25B6</button><button class="btn" id="last" title="End">\u23ED</button>
+        <button class="btn primary" id="nextMistake">Next mistake \u2192</button>
         <button class="btn ghost" id="flip">Flip</button>
       </div>
-      <p class="muted small" style="text-align:center">Use \u2190 \u2192 keys. Move any piece to explore your own ideas with the engine.</p>
     </div>
-    <div class="side">
-      <div class="card">
-        <div class="row" style="justify-content:space-between">
-          <div><div class="muted small">${esc(r.opening || "")}</div>
-          <div class="small muted">${r.time_class} · ${r.date} · ${esc(r.termination || "")}</div></div>
+    <div class="side fit">
+      <div class="card tight"><div class="coach"><div class="face">&#9822;&#xFE0E;</div><div class="bubble" id="coach"></div></div>
+        <div id="book" class="small" style="margin-top:8px"></div></div>
+      <div class="card tight">
+        <div class="ministats">
+          <div></div><div class="h">Acc.</div>${K.map(k => `<div class="h" style="color:${KC[k]}" title="${CLS_LABEL[k]}">${CLS_MARK[k] || "\u2713"}</div>`).join("")}
+          <div class="rl">You</div><div class="acc">${sMe.accuracy ?? "-"}</div>${K.map(k => `<div>${sMe.counts[k] || 0}</div>`).join("")}
+          <div class="rl" title="${esc(oppName)}">Opp.</div><div class="acc">${sOpp.accuracy ?? "-"}</div>${K.map(k => `<div>${sOpp.counts[k] || 0}</div>`).join("")}
         </div>
-        <table class="t" style="margin-top:8px"><thead><tr><th></th><th>You</th><th>${esc(oppName)}</th></tr></thead><tbody>
-          <tr><td>Accuracy</td><td><b>${sMe.accuracy ?? "-"}</b></td><td>${sOpp.accuracy ?? "-"}</td></tr>
-          ${["best", "excellent", "good", "inaccuracy", "mistake", "miss", "blunder"].map(k =>
-            `<tr><td>${clsBadge(k)}</td><td>${sMe.counts[k] || 0}</td><td>${sOpp.counts[k] || 0}</td></tr>`).join("")}
-        </tbody></table>
+        <div id="graph" style="margin-top:8px"></div>
       </div>
-      <div class="card"><div id="graph"></div></div>
-      <div class="card"><div class="coach"><div class="face">&#9822;&#xFE0E;</div><div class="bubble" id="coach"></div></div>
-        <div id="book" class="small" style="margin-top:10px"></div></div>
-      <div class="card"><div class="moves" id="moves"></div></div>
+      <div class="card tight grow"><div class="moves" id="moves"></div>
+        <div class="muted small" style="margin-top:6px">\u2190 \u2192 keys step through the game. Move any piece to try your own idea.</div></div>
     </div>
   </div>`;
 
@@ -135,7 +134,7 @@ export async function reviewView(root, params, go) {
     board.setArrows([]);
     board.setPosition(fens[i + 1], m ? m.uci : null);
     setEval(m ? m.eval : 20);
-    evalGraph($("#graph", root), wp, { marks, cur: i + 1, onPick: k => goto(k - 1), labels });
+    evalGraph($("#graph", root), wp, { marks, cur: i + 1, onPick: k => goto(k - 1), labels, height: 64 });
     movesEl.querySelectorAll(".m").forEach(n => n.classList.toggle("cur", +n.dataset.i === i));
     const curEl = movesEl.querySelector(".m.cur");
     if (curEl) curEl.scrollIntoView({ block: "nearest" });

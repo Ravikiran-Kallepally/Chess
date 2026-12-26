@@ -1,7 +1,9 @@
-﻿// Interactive chessboard: click-click or drag, legal-move dots, arrows, highlights.
+// Interactive chessboard: click-click or drag, legal-move dots, arrows, highlights.
 import { Chess } from "../vendor/chess.js";
 
-const GLYPH = { k: "\u265A", q: "\u265B", r: "\u265C", b: "\u265D", n: "\u265E", p: "\u265F" };
+// cburnett piece set (CC BY-SA 3.0, see vendor/pieces/LICENSE.txt)
+const PIECE_BASE = new URL("../vendor/pieces/", import.meta.url).href;
+const pieceImg = (color, type) => `url(${PIECE_BASE}${color}${type.toUpperCase()}.svg)`;
 const FILES = "abcdefgh";
 
 export class Board {
@@ -80,7 +82,7 @@ export class Board {
       const col = i % 8, row = Math.floor(i / 8);
       if (row === 7) inner += `<span class="coord f">${s[0]}</span>`;
       if (col === 0) inner += `<span class="coord r">${s[1]}</span>`;
-      if (p) inner += `<span class="pc ${p.color}" data-sq="${s}">${GLYPH[p.type]}\uFE0E</span>`;
+      if (p) inner += `<span class="pc" data-sq="${s}" style="background-image:${pieceImg(p.color, p.type)}"></span>`;
       if (destMap[s]) inner += destMap[s].captured ? `<span class="ring"></span>` : `<span class="dot"></span>`;
       html += `<div class="${cls.join(" ")}" data-sq="${s}">${inner}</div>`;
     });
@@ -92,8 +94,7 @@ export class Board {
   _sizePieces() {
     const size = this.wrap.clientWidth / 8;
     this.pieceSize = size;
-    this.grid.style.fontSize = (size * 0.78) + "px";
-    this.grid.querySelectorAll(".coord").forEach(c => c.style.fontSize = Math.max(9, size * 0.17) + "px");
+    this.grid.querySelectorAll(".coord").forEach(c => c.style.fontSize = Math.max(10, size * 0.16) + "px");
   }
 
   _center(sq) {
@@ -147,7 +148,7 @@ export class Board {
         if (pc) {
           const ghost = pc.cloneNode(true);
           ghost.classList.add("drag-ghost");
-          ghost.style.fontSize = (this.pieceSize * 0.85) + "px";
+          ghost.style.width = ghost.style.height = this.pieceSize + "px";
           ghost.style.left = e.clientX + "px"; ghost.style.top = e.clientY + "px";
           ghost.style.display = "none";
           document.body.appendChild(ghost);
@@ -194,7 +195,7 @@ export class Board {
     return new Promise(res => {
       const box = document.createElement("div");
       box.className = "promo";
-      box.innerHTML = "qrbn".split("").map(p => `<button data-p="${p}"><span class="pc ${color}">${GLYPH[p]}\uFE0E</span></button>`).join("");
+      box.innerHTML = "qrbn".split("").map(p => `<button data-p="${p}"><span class="pc" style="background-image:${pieceImg(color, p)}"></span></button>`).join("");
       box.addEventListener("pointerdown", e => {
         e.stopPropagation();
         const b = e.target.closest("button");

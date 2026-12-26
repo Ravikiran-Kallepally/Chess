@@ -1,5 +1,6 @@
 // Play vs bot with a live coach that warns before blunders.
 import { Board } from "./board.js";
+import { moveLabel, linkify, bindSquareHover, NOTATION_HELP } from "./notation.js";
 import { api, esc, clsBadge, evalText, $ } from "./util.js";
 
 const LS = "playSettings";
@@ -38,6 +39,8 @@ export async function playView(root, go) {
   $("#col", root).value = s.color;
   let me = "w", level = 2, coachOn = true, bookOn = true, busy = false, over = false, saved = 0;
   const board = new Board($("#board", root), { movable: null, onMove: (u, f, m) => onUser(u, f, m) });
+  bindSquareHover($("#live", root), board);
+  $("#pgn", root).insertAdjacentHTML("beforebegin", `<div class="small" style="margin-top:10px">${NOTATION_HELP}</div>`);
 
   const say = (html, btns = []) => {
     $("#coach", root).innerHTML = html;
@@ -82,23 +85,24 @@ export async function playView(root, go) {
     if (checkEnd()) return;
     if (coachOn) {
       busy = true;
-      say(`<span class="muted">Coach is checking ${esc(mv.san)}\u2026</span>`);
+      say(`<span class="muted">Coach is checking your move\u2026</span>`);
       const res = await api("/api/explain", { fen: fenBefore, uci });
       busy = false;
       $("#evalTxt", root).textContent = evalText(me === "w" ? res.eval : -res.eval) + " for you";
       if (["mistake", "blunder", "miss"].includes(res.cls)) {
         saved++;
-        say(`${clsBadge(res.cls)} <b>Wait!</b> ${esc(res.why || "That move makes your position a lot worse.")}<br>
+        board.setArrows([{ from: uci.slice(0, 2), to: uci.slice(2, 4), color: "red" }]);
+        say(`${clsBadge(res.cls)} <b>Wait!</b> ${moveLabel(fenBefore, uci)}<div style="margin-top:6px">${linkify(esc(res.why || "That move makes your position a lot worse."))}</div>
             <span class="muted small">Want to try a different move?</span>`, [
-          { label: "Take it back", primary: true, fn: () => { board.chess.undo(); board.lastMove = null; board.render(); board.setMovable(me); pgnEl(); say("Good. Look again: what does your opponent want to do?"); } },
-          { label: "Show me a better move", fn: () => { board.chess.undo(); board.lastMove = null; board.render(); board.setArrows([{ from: res.bestUci.slice(0, 2), to: res.bestUci.slice(2, 4), color: "green" }]); board.setMovable(me); pgnEl(); say(`${esc(res.best)} is better. Play it, or find your own.`); } },
+          { label: "Take it back", primary: true, fn: () => { board.setArrows([]); board.chess.undo(); board.lastMove = null; board.render(); board.setMovable(me); pgnEl(); say("Good. Look again: what does your opponent want to do?"); } },
+          { label: "Show me a better move", fn: () => { board.chess.undo(); board.lastMove = null; board.render(); board.setArrows([{ from: res.bestUci.slice(0, 2), to: res.bestUci.slice(2, 4), color: "green" }]); board.setMovable(me); pgnEl(); say(`Better (green arrow): ${moveLabel(fenBefore, res.bestUci)}<div style="margin-top:6px">Play it, or find your own.</div>`); } },
           { label: "Play it anyway", fn: () => { say("OK, let's see what happens."); botMove(); } },
         ]);
         return;
       }
-      if (res.cls === "best" && Math.random() < 0.5) say(`${clsBadge("best")} ${esc(mv.san)}, the best move!`);
-      else if (res.cls === "inaccuracy") say(`${clsBadge("inaccuracy")} ${esc(mv.san)} is OK, but ${esc(res.best)} was better.`);
-      else say(`${clsBadge(res.cls)} ${esc(mv.san)}`);
+      if (res.cls === "best") say(`${clsBadge("best")} ${moveLabel(fenBefore, uci)}<div style="margin-top:6px">The best move!</div>`);
+      else if (res.cls === "inaccuracy") say(`${clsBadge("inaccuracy")} ${moveLabel(fenBefore, uci)}<div style="margin-top:6px">OK, but better was ${moveLabel(fenBefore, res.bestUci)}</div>`);
+      else say(`${clsBadge(res.cls)} ${moveLabel(fenBefore, uci)}`);
     }
     botMove();
   }

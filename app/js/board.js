@@ -3,7 +3,8 @@ import { Chess } from "../vendor/chess.js";
 
 // cburnett piece set (CC BY-SA 3.0, see vendor/pieces/LICENSE.txt)
 const PIECE_BASE = new URL("../vendor/pieces/", import.meta.url).href;
-const pieceImg = (color, type) => `url(${PIECE_BASE}${color}${type.toUpperCase()}.svg)`;
+export const pieceUrl = (color, type) => `${PIECE_BASE}${color}${type.toUpperCase()}.svg`;
+const pieceImg = (color, type) => `url(${pieceUrl(color, type)})`;
 const FILES = "abcdefgh";
 
 export class Board {
@@ -94,7 +95,7 @@ export class Board {
   _sizePieces() {
     const size = this.wrap.clientWidth / 8;
     this.pieceSize = size;
-    this.grid.querySelectorAll(".coord").forEach(c => c.style.fontSize = Math.max(10, size * 0.16) + "px");
+    this.grid.querySelectorAll(".coord").forEach(c => c.style.fontSize = Math.max(12, size * 0.2) + "px");
   }
 
   _center(sq) {

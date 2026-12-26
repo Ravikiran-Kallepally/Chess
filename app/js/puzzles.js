@@ -1,5 +1,6 @@
 // Puzzle runner (used by: my-mistakes retry, Magnus decks, lessons) + Puzzles view.
 import { Board, Chess, sanOf } from "./board.js";
+import { moveLabel, linkify, bindSquareHover, NOTATION_HELP } from "./notation.js";
 import { api, esc, winPct, hintFor, PIECE, toast, clsBadge, evalText } from "./util.js";
 
 const OK_LOSS = 6; // win% within this of the best move counts as solved
@@ -24,6 +25,11 @@ export class PuzzleRunner {
     this.onNext = onNext;
     this.onSolved = onSolved;
     this.board = new Board(boardEl, { onMove: (u, f) => this._move(u, f) });
+    bindSquareHover(panelEl, this.board);
+  }
+  _playedArrow() {
+    const p = this.pz;
+    if (p.kind === "mine") this.board.setArrows([{ from: p.played.slice(0, 2), to: p.played.slice(2, 4), color: "red" }]);
   }
 
   load(pz, { index = 0, total = 1 } = {}) {
@@ -36,6 +42,7 @@ export class PuzzleRunner {
     this.board.setMarks({});
     this.board.setPosition(pz.fen, pz.last);
     this.board.setMovable(side);
+    this._playedArrow();
     this._renderPrompt();
   }
 
@@ -56,8 +63,8 @@ export class PuzzleRunner {
     const p = this.pz;
     let ask;
     if (p.kind === "mine") {
-      const san = sanOf(p.fen, p.played);
-      ask = `In the game you played <b class="bad">${esc(san)}</b> here ${clsBadge(p.cls)}. Can you find a better move?`;
+      ask = `In the game you played ${moveLabel(p.fen, p.played)} ${clsBadge(p.cls)}
+        <div style="margin-top:6px">The <b style="color:#f08080">red arrow</b> shows that move. Can you find a better one? Move a piece on the board.</div>`;
     } else {
       ask = p.level === "magnus"
         ? `What did Magnus play here? Any strong move counts, and you get a bonus for matching Magnus.`
@@ -70,7 +77,7 @@ export class PuzzleRunner {
         <button class="btn" id="pzHint">Hint</button>
         <button class="btn ghost" id="pzShow">Show solution</button>
         <button class="btn ghost" id="pzSkip">Skip</button>
-      </div></div>`;
+      </div><div class="small" style="margin-top:12px">${NOTATION_HELP}</div></div>`;
     this.panel.querySelector("#pzHint").onclick = () => this._hint();
     this.panel.querySelector("#pzShow").onclick = () => this._reveal();
     this.panel.querySelector("#pzSkip").onclick = () => this.onNext && this.onNext();
@@ -107,22 +114,27 @@ export class PuzzleRunner {
     const mine = this._scored(uci);
     const loss = winPct(best[2]) - winPct(mine[2]);
     this.board.setMovable(null);
+    this.board.setArrows([]);
     if (loss <= OK_LOSS) return this._success(mine, loss);
     // wrong: show the punishing reply, explain, let them retry
     this.tries++;
     this.locked = true;
     this.board.setMarks({ [uci.slice(2, 4)]: "bad" });
-    let text = `<b class="bad">${esc(mine[1])}</b> isn't it.`;
+    let text = `${moveLabel(fenBefore, uci)} isn't it.`;
     if (mine[3]) {
       await sleep(550);
-      const c = new Chess(this.board.fen());
+      const fenMid = this.board.fen();
+      const c = new Chess(fenMid);
       let rep = null;
       try { rep = c.move(mine[3]); } catch { }
       if (rep) {
-        this.board.play(rep.from + rep.to + (rep.promotion || ""));
-        if (mine[2] <= -9800) text += ` Your opponent answers <b>${esc(rep.san)}</b> and is heading for checkmate.`;
-        else if (rep.captured) text += ` Your opponent answers <b>${esc(rep.san)}</b>, capturing your ${PIECE[rep.captured]}.`;
-        else text += ` Your opponent answers <b>${esc(rep.san)}</b>, and you'd be worse off (${evalText(mine[2])}).`;
+        const ru = rep.from + rep.to + (rep.promotion || "");
+        this.board.play(ru);
+        this.board.setArrows([{ from: rep.from, to: rep.to, color: "red" }]);
+        const lbl = moveLabel(fenMid, ru);
+        if (mine[2] <= -9800) text += `<div style="margin-top:6px">Your opponent answers ${lbl} and is heading for checkmate.</div>`;
+        else if (rep.captured) text += `<div style="margin-top:6px">Your opponent answers ${lbl}. You lose your ${PIECE[rep.captured]}.</div>`;
+        else text += `<div style="margin-top:6px">Your opponent answers ${lbl}, and you'd be worse off (${evalText(mine[2])}).</div>`;
       }
     }
     if (this.tries === 1 && p.kind === "magnus" && this.onSolved) this.onSolved(p, false);
@@ -151,16 +163,15 @@ export class PuzzleRunner {
     let html;
     if (p.kind === "magnus") {
       const matched = mine[0].slice(0, 4) === p.played.slice(0, 4);
-      const magSan = sanOf(p.fen, p.played);
-      html = matched ? `<b class="good">\u2713 ${esc(mine[1])}: you matched Magnus!</b>`
-        : `<b class="good">\u2713 ${esc(mine[1])} is a strong move.</b> Magnus played <b>${esc(magSan)}</b>.`;
-      if (best[0] !== mine[0] && !matched) html += ` <span class="muted">Engine's top choice: ${esc(best[1])}.</span>`;
+      html = matched ? `<b class="good">\u2713 You matched Magnus!</b> ${moveLabel(p.fen, mine[0])}`
+        : `<b class="good">\u2713 Strong move:</b> ${moveLabel(p.fen, mine[0])}<div style="margin-top:6px">Magnus played ${moveLabel(p.fen, p.played)}</div>`;
+      if (best[0] !== mine[0] && !matched) html += `<div class="muted small" style="margin-top:6px">Engine's top choice: ${moveLabel(p.fen, best[0])}</div>`;
     } else {
-      html = `<b class="good">\u2713 ${esc(mine[1])}. Much better!</b>`;
-      if (best[0] !== mine[0]) html += ` <span class="muted">(The engine's favourite was ${esc(best[1])}.)</span>`;
-      html += `<div class="small" style="margin-top:8px"><b>What went wrong in the game:</b> ${esc(p.why || "")}</div>`;
+      html = `<b class="good">\u2713 Much better!</b> ${moveLabel(p.fen, mine[0])}`;
+      if (best[0] !== mine[0]) html += `<div class="muted small" style="margin-top:6px">The engine's favourite was ${moveLabel(p.fen, best[0])}</div>`;
+      html += `<div class="small" style="margin-top:8px"><b>What went wrong in the game:</b> ${linkify(esc(p.why || ""))}</div>`;
     }
-    html += `<div class="small muted" style="margin-top:8px">Best line: ${esc(p.pv.join(" "))}</div>`;
+    html += `<div class="small muted" style="margin-top:8px">Best line: ${linkify(esc(p.pv.join(" ")))}</div>`;
     if (p.kind === "mine") api("/api/progress", { id: p.id, correct: first });
     if (this.onSolved) this.onSolved(p, first);
     this._say(html, [
@@ -191,10 +202,10 @@ export class PuzzleRunner {
     this.board.setArrows([{ from: best[0].slice(0, 2), to: best[0].slice(2, 4), color: "green" }]);
     if (p.kind === "mine" && this.tries === 0) api("/api/progress", { id: p.id, correct: false });
     if (p.kind === "magnus" && this.tries === 0 && this.onSolved) this.onSolved(p, false);
-    let html = `The answer is <b class="good">${esc(best[1])}</b>. ${esc(hintFor(p.tags))}`;
-    if (p.kind === "magnus") html += ` Magnus played <b>${esc(sanOf(p.fen, p.played))}</b>.`;
-    if (p.kind === "mine" && p.why) html += `<div class="small" style="margin-top:8px"><b>In your game:</b> ${esc(p.why)}</div>`;
-    html += `<div class="small muted" style="margin-top:8px">Line: ${esc(p.pv.join(" "))}</div>`;
+    let html = `The answer (green arrow): ${moveLabel(p.fen, best[0])}<div style="margin-top:6px">${esc(hintFor(p.tags))}</div>`;
+    if (p.kind === "magnus") html += `<div style="margin-top:6px">Magnus played ${moveLabel(p.fen, p.played)}</div>`;
+    if (p.kind === "mine" && p.why) html += `<div class="small" style="margin-top:8px"><b>In your game:</b> ${linkify(esc(p.why))}</div>`;
+    html += `<div class="small muted" style="margin-top:8px">Line: ${linkify(esc(p.pv.join(" ")))}</div>`;
     this._say(html, [
       { label: "Next \u2192", primary: true, fn: () => this.onNext && this.onNext() },
       { label: "Play the line", fn: () => { this.board.setArrows([]); this._playLine(null, 5); } },

@@ -1,5 +1,6 @@
 // Game list + Game Review (eval graph, classified moves, coach, Magnus book, explore, retry)
 import { Board, Chess } from "./board.js";
+import { moveLabel, linkify, bindSquareHover, NOTATION_HELP, figurine } from "./notation.js";
 import { evalGraph } from "./charts.js";
 import { api, esc, winPct, clsBadge, CLS_LABEL, CLS_MARK, evalText, resultPill, timeAgo, $ } from "./util.js";
 
@@ -77,11 +78,13 @@ export async function reviewView(root, params, go) {
         <div id="graph" style="margin-top:8px"></div>
       </div>
       <div class="card tight grow"><div class="moves" id="moves"></div>
-        <div class="muted small" style="margin-top:6px">\u2190 \u2192 keys step through the game. Move any piece to try your own idea.</div></div>
+        <div class="muted small" style="margin-top:6px">\u2190 \u2192 keys step through the game. Move any piece to try your own idea.</div>
+        <div class="small">${NOTATION_HELP}</div></div>
     </div>
   </div>`;
 
   const board = new Board($("#board", root), { orientation: me, movable: "both", onMove: (u, f, m) => explore(u, f, m) });
+  bindSquareHover(root.querySelector(".side"), board);
   $("#back", root).onclick = () => go(params.back || "games");
   if ($("#retry", root)) $("#retry", root).onclick = () => go("puzzles", { deck: "game", uuid: r.uuid, onExit: () => go("review", { uuid: r.uuid, ply: cur }) });
   $("#first", root).onclick = () => goto(-1);
@@ -106,7 +109,7 @@ export async function reviewView(root, params, go) {
   r.moves.forEach((m, i) => {
     if (i % 2 === 0) html += `<div class="n">${i / 2 + 1}.</div>`;
     const mk = ["inaccuracy", "mistake", "miss", "blunder"].includes(m.cls) ? CLS_MARK[m.cls] : "";
-    html += `<div class="m" data-i="${i}"><span>${esc(m.san)}</span><span class="mk ${m.cls}">${mk}</span></div>`;
+    html += `<div class="m" data-i="${i}"><span>${figurine(esc(m.san), m.color)}</span><span class="mk ${m.cls}">${mk}</span></div>`;
   });
   if (r.moves.length && r.moves[0].color === "b") html = `<div class="n">1.</div><div></div>` + html;
   movesEl.innerHTML = html;
@@ -131,8 +134,10 @@ export async function reviewView(root, params, go) {
     i = Math.max(-1, Math.min(r.moves.length - 1, i));
     cur = i; exploring = null;
     const m = r.moves[i];
-    board.setArrows([]);
     board.setPosition(fens[i + 1], m ? m.uci : null);
+    // draw the move as an arrow so it's easy to see which piece moved where
+    board.setArrows(m ? [{ from: m.uci.slice(0, 2), to: m.uci.slice(2, 4),
+      color: ["mistake", "miss", "blunder"].includes(m.cls) ? "red" : ["best", "excellent"].includes(m.cls) ? "green" : "purple" }] : []);
     setEval(m ? m.eval : 20);
     evalGraph($("#graph", root), wp, { marks, cur: i + 1, onPick: k => goto(k - 1), labels, height: 64 });
     movesEl.querySelectorAll(".m").forEach(n => n.classList.toggle("cur", +n.dataset.i === i));
@@ -153,15 +158,16 @@ export async function reviewView(root, params, go) {
     const mine = m.color === me;
     const who = mine ? "You" : esc(oppName);
     const n = `${Math.floor(i / 2) + 1}${m.color === "w" ? "." : "..."}`;
-    let t = `<div class="row" style="margin-bottom:6px">${clsBadge(m.cls)} <b>${n} ${esc(m.san)}</b>
-      ${m.spent != null ? `<span class="muted small">${m.spent}s</span>` : ""} <span class="muted small">${evalText(m.eval)}</span></div>`;
-    if (m.why) t += esc(m.why);
+    let t = `<div class="row" style="margin-bottom:4px">${clsBadge(m.cls)} <span class="muted small">Move ${n.replace(/\.+$/, "")} · ${mine ? "you" : who}
+      ${m.spent != null ? ` · ${m.spent}s` : ""} · ${evalText(m.eval)}</span></div>
+      <div style="margin-bottom:6px">${moveLabel(fens[i], m.uci)}</div>`;
+    if (m.why) t += linkify(esc(m.why));
     else if (m.cls === "best") t += mine ? "The best move. Excellent!" : `${who} played the best move.`;
     else if (m.cls === "excellent") t += "Very good move, almost the engine's top choice.";
-    else if (m.cls === "good") t += `Good move. ${m.best && m.best !== m.san ? `${esc(m.best)} was slightly better.` : ""}`;
+    else if (m.cls === "good") t += `Good move. ${m.bestUci && m.best !== m.san ? `Slightly better: ${moveLabel(fens[i], m.bestUci)}` : ""}`;
     else if (m.cls === "forced") t += "The only legal move.";
-    if (m.best && m.best !== m.san && !["best", "forced"].includes(m.cls))
-      t += `<div class="row" style="margin-top:10px"><button class="btn sm" id="showBest">Show best move (${esc(m.best)})</button>
+    if (m.best && m.best !== m.san && !["best", "forced", "good"].includes(m.cls))
+      t += `<div class="row" style="margin-top:10px"><button class="btn sm" id="showBest">Show the best move</button>
             <button class="btn sm ghost" id="tryHere">Let me try</button></div>`;
     if (mine && m.spent != null && m.spent < 3 && ["mistake", "blunder", "miss"].includes(m.cls))
       t += `<div class="small muted" style="margin-top:8px">You spent only ${m.spent}s on this move. Slow down when pieces can be taken.</div>`;
@@ -171,13 +177,16 @@ export async function reviewView(root, params, go) {
       board.setPosition(fens[i], i > 0 ? r.moves[i - 1].uci : null);
       board.setArrows([{ from: m.bestUci.slice(0, 2), to: m.bestUci.slice(2, 4), color: "green" },
                        { from: m.uci.slice(0, 2), to: m.uci.slice(2, 4), color: "red" }]);
+      sb.outerHTML = `<div style="margin-top:4px"><b class="good">Best (green):</b> ${moveLabel(fens[i], m.bestUci)}<br>
+        <b class="bad">Played (red):</b> ${moveLabel(fens[i], m.uci)}</div>`;
     };
     const th = $("#tryHere", root);
     if (th) th.onclick = () => {
       board.setPosition(fens[i], i > 0 ? r.moves[i - 1].uci : null);
       board.setArrows([]);
       exploring = { tryAt: i };
-      el.innerHTML = `Your turn: find a better move than <b>${esc(m.san)}</b>. Make it on the board.`;
+      board.setArrows([{ from: m.uci.slice(0, 2), to: m.uci.slice(2, 4), color: "red" }]);
+      el.innerHTML = `Your turn: find a better move than ${moveLabel(fens[i], m.uci)} (red arrow). Make it on the board.`;
     };
   }
 
@@ -191,9 +200,8 @@ export async function reviewView(root, params, go) {
       if (cur !== i) return;
       if (opts.length) {
         el.innerHTML = `<b>What Magnus plays here</b> <span class="muted">(from ${opts.reduce((a, o) => a + o.games, 0)} of his games)</span>: ` +
-          opts.slice(0, 4).map(o => `<a data-u="${o.uci}">${esc(o.san)}</a> <span class="muted">${o.pct}% · scores ${o.score}%</span>`).join(" &nbsp; ");
-        el.querySelectorAll("a[data-u]").forEach(a => a.onclick = () =>
-          board.setArrows([{ from: a.dataset.u.slice(0, 2), to: a.dataset.u.slice(2, 4), color: "orange" }]));
+          `<div style="display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:4px">` +
+          opts.slice(0, 3).map(o => `<span>${moveLabel(fen, o.uci)} <span class="muted" title="played in ${o.pct}% of his games here; he scored ${o.score}%">${o.pct}%</span></span>`).join("") + `</div>`;
       } else if (i + 1 <= 16) {
         el.innerHTML = `<span class="muted">Magnus never reached this position. You've left his opening paths.</span>`;
       }
@@ -207,13 +215,14 @@ export async function reviewView(root, params, go) {
     el.innerHTML = `<span class="muted">Thinking\u2026</span>`;
     const res = await api("/api/explain", { fen: fenBefore, uci });
     setEval(res.eval);
-    let t = `<div class="row" style="margin-bottom:6px">${clsBadge(res.cls)} <b>${esc(mv.san)}</b> <span class="muted small">${evalText(res.eval)}</span></div>`;
+    let t = `<div class="row" style="margin-bottom:4px">${clsBadge(res.cls)} <span class="muted small">your idea · ${evalText(res.eval)}</span></div>
+      <div style="margin-bottom:6px">${moveLabel(fenBefore, uci)}</div>`;
     if (tryAt !== undefined && tryAt !== null) {
       const orig = r.moves[tryAt];
       const better = ["best", "excellent", "good"].includes(res.cls);
-      t += better ? `<b class="good">Yes, much better than ${esc(orig.san)}!</b> ` : `<b class="bad">Not quite.</b> `;
+      t += better ? `<b class="good">Yes, much better than the game move!</b> ` : `<b class="bad">Not quite.</b> `;
     }
-    t += res.why ? esc(res.why) : (res.cls === "best" ? "That's the engine's top move." : res.best && res.best !== mv.san ? `Engine prefers ${esc(res.best)}.` : "");
+    t += res.why ? linkify(esc(res.why)) : (res.cls === "best" ? "That's the engine's top move." : res.bestUci && res.best !== mv.san ? `Engine prefers ${moveLabel(fenBefore, res.bestUci)}` : "");
     t += `<div class="row" style="margin-top:10px"><button class="btn sm" id="engReply">Engine reply</button>
           <button class="btn sm ghost" id="backGame">Back to game</button></div>`;
     el.innerHTML = t;

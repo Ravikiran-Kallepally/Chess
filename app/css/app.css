@@ -168,3 +168,13 @@ table.t tr.click { cursor: pointer; } table.t tr.click:hover td { background: va
 .kbd { font-family: ui-monospace, monospace; background: var(--surface-3); padding: 1px 6px; border-radius: 4px; }
 .empty { text-align: center; padding: 40px 20px; color: var(--text-secondary); }
 a.btn { text-decoration: none; display: inline-block; }
+/* beginner-friendly move labels */
+.mvl { display: inline-flex; align-items: center; gap: 6px; background: var(--surface-3); border-radius: 8px; padding: 2px 9px 2px 4px; cursor: help; vertical-align: middle; }
+.mvl .pi { display: inline-block; width: 26px; height: 26px; background-size: contain; background-repeat: no-repeat; flex: none; }
+.mvl:hover { outline: 2px solid var(--series-me); }
+.sqlink { border-bottom: 1px dotted var(--text-secondary); cursor: help; font-weight: 600; }
+.sqlink:hover { color: var(--series-me); border-color: var(--series-me); }
+.nothelp summary { cursor: pointer; color: var(--accent-2); }
+.nothelp div { margin-top: 6px; line-height: 1.5; color: var(--text-secondary); }
+.coord { font-weight: 800; opacity: .9; }
+.fig { display: inline-block; width: 18px; height: 18px; background-size: contain; background-repeat: no-repeat; vertical-align: -3px; margin-right: 1px; }

@@ -1,0 +1,10 @@
+# engine binary (downloaded by setup / CI)
+tools/
+# raw Magnus archive is 40+ MB and re-downloadable with fetch_games.py
+data/magnuscarlsen/
+# local-only state
+data/progress.json
+node_modules/
+__pycache__/
+*.pyc
+site/
